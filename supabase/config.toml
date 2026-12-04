@@ -21,9 +21,15 @@
 
 project_id = "socratic-dev"
 
+# As portas ficam ABAIXO de 49152 de propósito. O padrão do Supabase
+# (54320-54324) cai dentro da faixa efêmera do Windows, e o Hyper-V reserva
+# blocos aleatórios ali a cada boot: em 27/11 a faixa 54316-54415 apareceu
+# reservada e o container do Postgres não subiu mais
+# ("bind: An attempt was made to access a socket in a way forbidden by its
+# access permissions"). Fora da faixa efêmera, o alocador dinâmico não toca.
 [api]
 enabled = true
-port = 54321
+port = 44321
 # `graphql_public` ships with the platform; nothing in the product uses it, but
 # leaving it out of the local stack would make local differ from production.
 schemas = ["public", "graphql_public"]
@@ -31,13 +37,13 @@ extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
 [db]
-port = 54322
-shadow_port = 54320
+port = 44322
+shadow_port = 44320
 major_version = 17
 
 [studio]
 enabled = true
-port = 54323
+port = 44323
 
 # Desligados porque o produto não os usa: `grep -rE "\.storage\.|\.channel\(" src`
 # não acha nada. São dois containers a menos para subir, aqui e no CI, e o
@@ -47,6 +53,13 @@ port = 54323
 enabled = false
 
 [realtime]
+enabled = false
+
+# O servidor de e-mail de teste também não tem função aqui: o magic link é
+# gerado no servidor (`admin.generateLink`) e trocado por sessão sem nunca
+# passar por e-mail, e `enable_confirmations` é false. A porta padrão dele
+# (54324) cai na mesma faixa efêmera comentada acima.
+[local_smtp]
 enabled = false
 
 # Também desligado: não existe `supabase/functions/`. O produto roda no Worker
