@@ -52,3 +52,9 @@ next-env.d.ts
 
 socratic_dev_plano_hackathon.md
 DIARIO.md
+
+# playwright (LABS01-209)
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

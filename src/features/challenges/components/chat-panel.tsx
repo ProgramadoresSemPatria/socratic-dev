@@ -337,6 +337,10 @@ function HintBtn({
     <button
       onClick={onClick}
       disabled={disabled}
+      // LABS01-209: o smoke clica por aqui. Sem isto ele teria de procurar
+      // "Vago"/"Vague" e passaria a quebrar numa troca de copy, que não é
+      // regressão de fluxo.
+      data-testid={`hint-${level}`}
       title={t.hintCostTitle(cost)}
       className='flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-full border border-border px-2 py-3 font-mono text-[10px] text-ink transition-colors duration-200 hover:border-warning/50 hover:bg-warning/10 disabled:cursor-not-allowed disabled:opacity-40 lg:py-1.5'
     >

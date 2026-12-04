@@ -86,6 +86,10 @@ export function WorkspaceHeader({
             variant='ink'
             disabled={submitting}
             onClick={onSubmit}
+            // LABS01-209: por onde o smoke submete. Procurar por
+            // "Submeter"/"Submit" acoplaria o teste à copy, e uma troca de
+            // texto não é regressão de fluxo.
+            data-testid='submit-work'
           >
             <GitPullRequestArrow className='size-3.5' />
             {t.submit}

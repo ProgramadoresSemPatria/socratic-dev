@@ -4,7 +4,9 @@ import * as React from 'react'
 
 export type ThemeSetting = 'light' | 'dark' | 'system'
 
-const THEME_KEY = 'theme'
+// A chave e o script anti-flash vivem em theme-init.ts, que não é módulo de
+// cliente — ver o comentário de lá.
+import { THEME_KEY } from './theme-init'
 
 function systemDark(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -72,4 +74,3 @@ export function useIsDark(): boolean {
   return dark
 }
 
-export const themeInitScript = `(function(){try{var t=localStorage.getItem('${THEME_KEY}');var d=t?(t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)):true;if(d)document.documentElement.classList.add('dark')}catch(e){document.documentElement.classList.add('dark')}})()`
