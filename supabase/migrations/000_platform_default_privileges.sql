@@ -30,9 +30,29 @@
 -- as tabelas foram criadas, e default privileges só afetam objetos FUTUROS —
 -- nenhuma tabela existente muda.
 --
--- Escopo: só TABLES. O produto não tem sequence que o cliente toque (a única
--- é a identity de `tutor_messages.seq`, e o cliente não escreve lá), e as
--- permissões de função são tratadas uma a uma nas migrations 027, 029 e 030.
+-- TABLES e FUNCTIONS. A metade de funções foi descoberta pelo smoke do
+-- LABS01-209 em 27/11, e é mais grave do que a de tabelas: as migrations 027,
+-- 029 e 030 fazem `revoke all on function ... from public, anon,
+-- authenticated` — o que, sem o grant inicial, não deixa NINGUÉM executar,
+-- nem o `service_role`. Num banco construído só pelo repositório, a primeira
+-- chamada da aplicação morre com
+--
+--   permission denied for function consume_hints
+--
+-- e com ela o rate limit, os hints, a pontuação e o teto de gasto. Em produção
+-- funciona porque o `service_role` tem o grant da plataforma e os revokes só
+-- tiram `public`, `anon` e `authenticated` — exatamente o que esta migration
+-- reproduz.
+--
+-- Efeito colateral desejado: com isto, as asserções A12 e A13 de
+-- supabase/tests/rls.sql passam a TESTAR os revokes. Antes passavam de graça,
+-- porque ninguém tinha EXECUTE — o mesmo falso negativo das tabelas, de novo.
+--
+-- Sequences ficam de fora: o produto não tem sequence que o cliente toque (a
+-- única é a identity de `tutor_messages.seq`, e o cliente não escreve lá).
 
 alter default privileges for role postgres in schema public
   grant all on tables to anon, authenticated, service_role;
+
+alter default privileges for role postgres in schema public
+  grant all on functions to anon, authenticated, service_role;
