@@ -73,6 +73,46 @@ revoke all on table public.ai_usage    from anon, authenticated;
 revoke all on table public.ai_budget   from anon, authenticated;
 revoke all on table public.rate_limits from anon, authenticated;
 
+-- ─── as funções que o servidor chama ────────────────────────────────────────
+-- A migration 000 restaura o grant inicial da plataforma, que é o que faz os
+-- `revoke ... from public, anon, authenticated` da 027/029/030 deixarem o
+-- `service_role` de pé. Isto aqui não depende daquilo: dá EXECUTE explícito ao
+-- `service_role` nas funções que a aplicação realmente invoca, para que um
+-- banco novo sirva o produto mesmo que a plataforma mude o padrão outra vez.
+--
+-- A lista é o que o código chama, conferido em 27/11 com `grep -r "\.rpc("
+-- src` mais os nomes usados nas server actions. `assert_session_owner` não
+-- entra: é função de trigger, e trigger não checa EXECUTE de quem disparou.
+do $$
+declare
+  r record;
+begin
+  for r in
+    select p.oid::regprocedure as sig
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = any (array[
+        'check_rate_limit',
+        'consume_hints',
+        'add_bonus_hints',
+        'consume_bonus_hints',
+        'check_ai_budget',
+        'settle_ai_budget',
+        'award_session_points',
+        'award_streak_hints',
+        'next_challenge_for_user',
+        'join_league',
+        'join_and_add_league_points',
+        'add_league_points',
+        'add_points'
+      ])
+  loop
+    execute format('grant execute on function %s to service_role', r.sig);
+  end loop;
+end;
+$$;
+
 -- ─── conferência ────────────────────────────────────────────────────────────
 -- Roda no fim da própria migration: se a plataforma mudar as default
 -- privileges outra vez, é aqui que se descobre, e não em produção.
