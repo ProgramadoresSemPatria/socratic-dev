@@ -56,8 +56,31 @@ jobs:
       - run: supabase start
       - run: supabase db reset
 
-      # As asserções de RLS, grants e do portão de evidência (027 a 030).
+      # As asserções de RLS, grants e do portão de evidência (027 a 031).
       - name: RLS, grants e award_session_points
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:44322/postgres" \
             -v ON_ERROR_STOP=1 -f supabase/tests/rls.sql
+
+      # ─── LABS01-209: o smoke, no mesmo job ──────────────────────────────
+      # Mora aqui porque precisa exatamente deste banco. Em job próprio ele
+      # pagaria um segundo `supabase start` (1 a 2 minutos) para subir uma
+      # stack idêntica à que já está de pé.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Sobe os dois stand-ins e o app, e atravessa o fluxo de design:
+      # login → sessão → hint → submissão → replay. Nenhuma chave de
+      # produção, nenhuma chamada paga à Anthropic.
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
