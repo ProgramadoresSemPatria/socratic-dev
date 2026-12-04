@@ -89,8 +89,61 @@ begin
   -- produção — e aí o check de cima passa de graça.
   if not has_table_privilege('authenticated', 'public.profiles', 'insert') then
     raise exception
-      'A0: a migration 000 não está em efeito; os revokes da 027/028 '
-      'passariam a ser testados contra um privilégio que nunca existiu';
+      'A0: a migration 000 não está em efeito para TABELAS; os revokes da '
+      '027/028 passariam a ser testados contra um privilégio que nunca existiu';
+  end if;
+
+  -- E a mesma dupla para FUNÇÕES, que faltava aqui até 27/11: as asserções A12
+  -- e A13 passavam de graça porque ninguém tinha EXECUTE em nada. O smoke do
+  -- LABS01-209 descobriu por quê — nem o `service_role` tinha, e num banco novo
+  -- a aplicação inteira morria em `permission denied for function
+  -- consume_hints`.
+  select string_agg(f, ', ') into v_bad
+  from unnest(array[
+    'award_session_points', 'check_ai_budget', 'consume_hints',
+    'next_challenge_for_user'
+  ]) f
+  where exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = f
+      and has_function_privilege('authenticated', p.oid, 'execute')
+  );
+  if v_bad is not null then
+    raise exception 'A0: authenticated pode executar: %', v_bad;
+  end if;
+
+  -- O que o servidor PRECISA executar.
+  select string_agg(f, ', ') into v_bad
+  from unnest(array[
+    'check_rate_limit', 'consume_hints', 'check_ai_budget',
+    'settle_ai_budget', 'award_session_points', 'next_challenge_for_user'
+  ]) f
+  where not exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = f
+      and has_function_privilege('service_role', p.oid, 'execute')
+  );
+  if v_bad is not null then
+    raise exception
+      'A0: o service_role NÃO executa: % — a aplicação não roda neste banco',
+      v_bad;
+  end if;
+
+  -- A trava da metade de funções: `handle_new_user` não é revogada por
+  -- migration nenhuma, então `authenticated` tem de poder executá-la. Se não
+  -- puder, a 000 saiu de efeito para funções e os dois checks acima deixam de
+  -- significar algo.
+  if not exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'handle_new_user'
+      and has_function_privilege('authenticated', p.oid, 'execute')
+  ) then
+    raise exception
+      'A0: a migration 000 não está em efeito para FUNÇÕES; A12 e A13 '
+      'passariam de graça';
   end if;
 end $$;
 
